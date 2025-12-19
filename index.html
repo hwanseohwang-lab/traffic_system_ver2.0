@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>신호등 수강생 관리 시스템 (Enhanced)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        gray: {
+                            900: '#111827',
+                            800: '#1f2937',
+                            700: '#374151',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'fade-in-down': 'fadeInDown 0.5s ease-out',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        fadeInDown: {
+                            '0%': { opacity: '0', transform: 'translateY(-10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background: radial-gradient(circle at top left, #1f2937, #111827);
+        }
+        .glass-panel {
+            background: rgba(31, 41, 55, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1f2937;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4b5563;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+        .filter-card {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .filter-card:hover {
+            transform: translateY(-2px);
+        }
+        .filter-card.active {
+            border-width: 2px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.3);
+        }
+        .timeline-line::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 15px;
+            width: 2px;
+            background: #374151;
+            z-index: 0;
+        }
+    </style>
+</head>
+<body class="text-white min-h-screen flex flex-col items-center p-6 pb-20">
+    <!-- Header -->
+    <header class="w-full max-w-6xl flex justify-between items-center mb-8 animate-fade-in-down">
+        <div class="flex items-center gap-3">
+            <div class="p-2 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg shadow-lg shadow-blue-500/30">
+                <i data-lucide="traffic-light" class="w-8 h-8 text-white"></i>
+            </div>
+            <div>
+                <h1
+                    class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400">
+                    Traffic Light System (Enhanced)
+                </h1>
+                <p class="text-gray-400 text-sm">지능형 수강생 상태 관리 대시보드 - 신호등 관리 & 면담로그</p>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="openStudentModal()"
+                class="px-3 py-1 rounded-full text-xs bg-gray-800 text-gray-300 border border-gray-700 hover:bg-gray-700 transition-colors flex items-center gap-1">
+                <i data-lucide="users" class="w-3 h-3"></i>
+                학생 관리
+            </button>
+            <div id="connectionStatus"
+                class="px-3 py-1 rounded-full text-xs bg-red-500/20 text-red-400 border border-red-500/30 flex items-center gap-1">
+                <div class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
+                연결 중...
+            </div>
+        </div>
+    </header>
+    <!-- Dashboard Summary Cards -->
+    <section class="w-full max-w-6xl grid grid-cols-2 md:grid-cols-6 gap-4 mb-8 animate-fade-in">
+        <div onclick="setFilter('ALL')" id="card-ALL"
+            class="filter-card glass-panel p-4 rounded-xl flex flex-col items-center justify-center col-span-2 md:col-span-1 border-blue-500/30 bg-blue-500/5 active">
+            <span class="text-gray-400 text-xs uppercase tracking-wider mb-1">Total</span>
+            <span id="statTotal" class="text-3xl font-bold text-white">0</span>
+        </div>
+        <div onclick="setFilter('GREEN')" id="card-GREEN"
+            class="filter-card glass-panel p-4 rounded-xl flex flex-col items-center justify-center border-green-500/30 bg-green-500/5">
+            <span class="text-green-400 text-xs uppercase tracking-wider mb-1">Green</span>
+            <span id="statGreen" class="text-2xl font-bold text-green-400">0</span>
+        </div>
+        <div onclick="setFilter('LIGHT_GREEN')" id="card-LIGHT_GREEN"
+            class="filter-card glass-panel p-4 rounded-xl flex flex-col items-center justify-center border-lime-400/30 bg-lime-400/5">
+            <span class="text-lime-400 text-xs uppercase tracking-wider mb-1">Light</span>
+            <span id="statLightGreen" class="text-2xl font-bold text-lime-400">0</span>
+        </div>
+        <div onclick="setFilter('YELLOW')" id="card-YELLOW"
+            class="filter-card glass-panel p-4 rounded-xl flex flex-col items-center justify-center border-yellow-400/30 bg-yellow-400/5">
+            <span class="text-yellow-400 text-xs uppercase tracking-wider mb-1">Yellow</span>
+            <span id="statYellow" class="text-2xl font-bold text-yellow-400">0</span>
+        </div>
+        <div onclick="setFilter('ORANGE')" id="card-ORANGE"
+            class="filter-card glass-panel p-4 rounded-xl flex flex-col items-center justify-center border-orange-400/30 bg-orange-400/5">
+            <span class="text-orange-400 text-xs uppercase tracking-wider mb-1">Orange</span>
+            <span id="statOrange" class="text-2xl font-bold text-orange-400">0</span>
+        </div>
+        <div onclick="setFilter('RED')" id="card-RED"
+            class="filter-card glass-panel p-4 rounded-xl flex flex-col items-center justify-center border-red-500/30 bg-red-500/5">
+            <span class="text-red-500 text-xs uppercase tracking-wider mb-1">Red</span>
+            <span id="statRed" class="text-2xl font-bold text-red-500">0</span>
+        </div>
+    </section>
+    <!-- Main Content Grid -->
+    <main class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <!-- Left Column: Input Form -->
+        <div class="lg:col-span-4 space-y-6">
+            <section class="glass-panel rounded-2xl p-6 shadow-2xl relative overflow-hidden group">
+                <div
+                    class="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                </div>
+                <h2 class="text-xl font-semibold mb-4 flex items-center gap-2">
+                    <i data-lucide="pen-tool" class="w-5 h-5 text-blue-400"></i>
+                    수강생 분석
+                </h2>
+                <form id="analysisForm" onsubmit="handleAnalyze(event)" class="space-y-4 relative z-10">
+                    <!-- 학생 이름 드롭다운 -->
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">수강생 이름</label>
+                        <select id="studentName" required
+                            class="w-full bg-gray-900/50 border border-gray-700 rounded-lg px-4 py-3 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+                            <option value="">선택하세요</option>
+                            <!-- Options populated by JS -->
+                        </select>
+                    </div>
+                    <!-- 튜터 카테고리 -->
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">튜터 카테고리</label>
+                        <select id="tutorCategory" required
+                            class="w-full bg-gray-900/50 border border-gray-700 rounded-lg px-4 py-3 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all">
+                            <option value="">선택하세요</option>
+                            <option value="창업">창업</option>
+                            <option value="개발">개발</option>
+                            <option value="디자인">디자인</option>
+                            <option value="담임">담임 매니저</option>
+                        </select>
+                    </div>
+                    <!-- 면담 유형 -->
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">면담 유형</label>
+                        <select id="interviewType" required
+                            class="w-full bg-gray-900/50 border border-gray-700 rounded-lg px-4 py-3 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all">
+                            <option value="">선택하세요</option>
+                            <option value="신호등관리">신호등 관리</option>
+                            <option value="일반면담">일반 면담로그</option>
+                        </select>
+                    </div>
+                    <!-- 면담 내용 -->
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">면담 및 관찰 내용</label>
+                        <textarea id="studentNotes" required rows="6"
+                            class="w-full bg-gray-900/50 border border-gray-700 rounded-lg px-4 py-3 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder-gray-600 resize-none"
+                            placeholder="진행률, 피드백 반영 여부, 특이사항 등을 자유롭게 적어주세요.&#10;(예: 진행률 40%인데 연락이 잘 안되고 가이드를 무시함)"></textarea>
+                    </div>
+                    <button type="submit"
+                        class="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold py-3 rounded-lg shadow-lg shadow-blue-500/30 transform transition-all active:scale-95 flex justify-center items-center gap-2 group">
+                        <span>분석 시작</span>
+                        <i data-lucide="sparkles" class="w-4 h-4 group-hover:rotate-12 transition-transform"></i>
+                    </button>
+                </form>
+            </section>
+            <!-- Latest Result Card -->
+            <section id="resultSection"
+                class="glass-panel rounded-2xl p-6 shadow-2xl min-h-[250px] flex flex-col items-center justify-center text-center transition-all duration-300">
+                <div class="p-4 bg-gray-800/50 rounded-full mb-4">
+                    <i data-lucide="search" class="w-12 h-12 text-gray-600"></i>
+                </div>
+                <h3 class="text-lg font-medium text-gray-300">분석 대기 중</h3>
+                <p class="text-gray-500 mt-2 text-sm">내용을 입력하고 분석을 시작하세요.</p>
+            </section>
+        </div>
+        <!-- Right Column: Student List Table -->
+        <div class="lg:col-span-8">
+            <section class="glass-panel rounded-2xl p-6 shadow-2xl h-full flex flex-col">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-semibold text-gray-200 flex items-center gap-2">
+                        <i data-lucide="users" class="w-5 h-5 text-purple-400"></i>
+                        수강생 목록
+                    </h3>
+                    <div class="flex gap-2">
+                        <select id="filterInterviewType" onchange="renderTable()"
+                            class="bg-gray-900 border border-gray-700 text-gray-300 text-xs rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-1.5">
+                            <option value="ALL">모든 면담</option>
+                            <option value="신호등관리">신호등 관리</option>
+                            <option value="일반면담">일반 면담로그</option>
+                        </select>
+                        <select id="filterStatus" onchange="renderTable()" class="hidden">
+                            <option value="ALL">전체 보기</option>
+                            <option value="RED">빨강</option>
+                            <option value="ORANGE">주황</option>
+                            <option value="YELLOW">노랑</option>
+                            <option value="LIGHT_GREEN">연두</option>
+                            <option value="GREEN">초록</option>
+                        </select>
+                        <span id="currentFilterLabel"
+                            class="text-sm text-gray-400 bg-gray-800 px-3 py-1 rounded-full border border-gray-700">전체
+                            보기</span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto flex-grow">
+                    <table class="w-full text-sm text-left text-gray-400">
+                        <thead class="text-xs text-gray-500 uppercase bg-gray-900/50 border-b border-gray-700">
+                            <tr>
+                                <th scope="col" class="px-6 py-3">상태</th>
+                                <th scope="col" class="px-6 py-3">이름</th>
+                                <th scope="col" class="px-6 py-3">카테고리/유형</th>
+                                <th scope="col" class="px-6 py-3">분석 결과</th>
+                                <th scope="col" class="px-6 py-3 text-right">일시</th>
+                                <th scope="col" class="px-6 py-3 text-center">작업</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentTableBody">
+                            <tr>
+                                <td colspan="6" class="px-6 py-10 text-center text-gray-600">
+                                    데이터가 없습니다.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+    <!-- History Modal -->
+    <div id="historyModal"
+        class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col shadow-2xl transform transition-all scale-95 opacity-0"
+            id="modalContent">
+            <div class="p-6 border-b border-gray-800 flex justify-between items-center bg-gray-800/50 rounded-t-2xl">
+                <div>
+                    <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                        <span id="modalStudentName">학생 이름</span>
+                        <span class="text-sm font-normal text-gray-400">히스토리</span>
+                    </h3>
+                </div>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto relative timeline-line" id="modalTimeline">
+                <!-- Timeline items injected here -->
+            </div>
+        </div>
+    </div>
+    <!-- Edit Modal -->
+    <div id="editModal"
+        class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-2xl shadow-2xl transform transition-all scale-95 opacity-0"
+            id="editModalContent">
+            <div class="p-6 border-b border-gray-800 flex justify-between items-center bg-gray-800/50 rounded-t-2xl">
+                <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                    <i data-lucide="edit" class="w-5 h-5 text-blue-400"></i>
+                    데이터 수정
+                </h3>
+                <button onclick="closeEditModal()" class="text-gray-400 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <form id="editForm" onsubmit="handleEdit(event)" class="space-y-4">
+                    <input type="hidden" id="editStudentId">
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">수강생 이름</label>
+                        <input type="text" id="editStudentName" readonly
+                            class="w-full bg-gray-800/50 border border-gray-700 rounded-lg px-4 py-3 text-gray-500 cursor-not-allowed">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">튜터 카테고리</label>
+                        <select id="editTutorCategory" required
+                            class="w-full bg-gray-900/50 border border-gray-700 rounded-lg px-4 py-3 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all">
+                            <option value="창업">창업</option>
+                            <option value="개발">개발</option>
+                            <option value="디자인">디자인</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">면담 유형</label>
+                        <select id="editInterviewType" required
+                            class="w-full bg-gray-900/50 border border-gray-700 rounded-lg px-4 py-3 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all">
+                            <option value="신호등관리">신호등 관리</option>
+                            <option value="일반면담">일반 면담로그</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">면담 및 관찰 내용</label>
+                        <textarea id="editStudentNotes" required rows="6"
+                            class="w-full bg-gray-900/50 border border-gray-700 rounded-lg px-4 py-3 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all resize-none"></textarea>
+                    </div>
+                    <div class="flex gap-3">
+                        <button type="button" onclick="closeEditModal()"
+                            class="flex-1 bg-gray-700 hover:bg-gray-600 text-white font-semibold py-3 rounded-lg transition-all">
+                            취소
+                        </button>
+                        <button type="submit"
+                            class="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold py-3 rounded-lg shadow-lg transition-all">
+                            저장
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <!-- Student Management Modal -->
+    <div id="studentModal"
+        class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-md shadow-2xl transform transition-all scale-95 opacity-0"
+            id="studentModalContent">
+            <div class="p-6 border-b border-gray-800 flex justify-between items-center bg-gray-800/50 rounded-t-2xl">
+                <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                    <i data-lucide="users" class="w-5 h-5 text-blue-400"></i>
+                    수강생 관리
+                </h3>
+                <button onclick="closeStudentModal()" class="text-gray-400 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <div class="flex gap-2 mb-6">
+                    <input type="text" id="newStudentName" placeholder="이름 입력"
+                        class="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 text-white">
+                    <button onclick="addStudent()"
+                        class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium transition-colors">
+                        추가
+                    </button>
+                </div>
+                <div class="max-h-[300px] overflow-y-auto pr-2 space-y-2" id="studentListContainer">
+                    <!-- Student list populated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCtswrpmow3u7ZtgAQ48d9HMZ4XM2M3Jx4",
+            authDomain: "traffic-system-8.firebaseapp.com",
+            projectId: "traffic-system-8",
+            storageBucket: "traffic-system-8.firebasestorage.app",
+            messagingSenderId: "968799330570",
+            appId: "1:968799330570:web:6716e2d9c447c2b729daf3"
+        };
+        // Category-Specific Keywords
+        const CATEGORY_KEYWORDS = {
+            창업: {
+                GREEN: ['90%', '95%', '100%', '완벽', '적극', '자발', '개선', '훌륭', '빠름', '즉각', '최고', '우수', '뛰어남', '탁월', '완수', '성실', '모범', '사업계획', '시장조사', '고객발굴', '피봇성공', 'MVP완성', '고객인터뷰', '시장검증', '매출발생', '투자유치', '성장', '실행력', '비전', '리더십'],
+                LIGHT_GREEN: ['75%', '80%', '85%', '무난', '준수', '따라옴', '일부누락', '회복가능', '양호', '괜찮', '진행중', '사업모델', '시장분석', '고객', '검증중', 'MVP진행', '피봇검토', '노력중', '이해함'],
+                YELLOW: ['50%', '60%', '70%', '느림', '실수', '오류', '부분반영', '추가튜터링', '더딤', '지체', '늦음', '미흡', '부족', '아쉬움', '사업계획미흡', '시장이해부족', '고객이해부족', '검증미흡', '방향성모호'],
+                ORANGE: ['30%', '40%', '지연', '미이행', '어려움', '흐지부지', '변화없음', '개선안됨', '무시', '안함', '소극', '수동', '사업계획없음', '시장조사안함', '고객인터뷰거부', '검증회피', 'MVP미착수', '의욕저하'],
+                RED: ['0%', '10%', '20%', '미제출', '안함', '두절', '없음', '포기', '답변안함', '연락안됨', '응답없음', '잠수', '사업포기', '의지없음', '관심전무', '창업의지상실', '완전중단', '이탈']
+            },
+            개발: {
+                GREEN: ['90%', '95%', '100%', '완벽', '적극', '자발', '개선', '훌륭', '빠름', '즉각', '최고', '우수', '뛰어남', '탁월', '완수', '성실', '모범', '코드품질', '알고리즘', '최적화', '리팩토링', '테스트완료', '배포성공', '버그제로', '클린코드', '문서화완벽', '아키텍처', '성능개선'],
+                LIGHT_GREEN: ['75%', '80%', '85%', '무난', '준수', '따라옴', '일부누락', '회복가능', '양호', '괜찮', '진행중', '코딩중', '구현중', '테스트중', '디버깅중', '개선중', '기능구현'],
+                YELLOW: ['50%', '60%', '70%', '느림', '실수', '오류', '부분반영', '추가튜터링', '더딤', '지체', '늦음', '미흡', '부족', '버그많음', '코드품질낮음', '이해부족', '알고리즘미흡', '테스트부족', '로직오류'],
+                ORANGE: ['30%', '40%', '지연', '미이행', '어려움', '흐지부지', '변화없음', '개선안됨', '무시', '안함', '소극', '수동', '코딩안함', '구현안됨', '테스트거부', '디버깅회피', '가이드무시', '기술부채'],
+                RED: ['0%', '10%', '20%', '미제출', '안함', '두절', '없음', '포기', '답변안함', '연락안됨', '응답없음', '잠수', '코딩포기', '의지없음', '관심전무', '개발중단', '완전포기', '빌드실패']
+            },
+            디자인: {
+                GREEN: ['90%', '95%', '100%', '완벽', '적극', '자발', '개선', '훌륭', '빠름', '즉각', '최고', '우수', '뛰어남', '탁월', '완수', '성실', '모범', 'UI완성', 'UX우수', '프로토타입완벽', '사용자경험', '디자인시스템', '일관성', '창의적', '심미성', '트렌디', '사용성'],
+                LIGHT_GREEN: ['75%', '80%', '85%', '무난', '준수', '따라옴', '일부누락', '회복가능', '양호', '괜찮', '진행중', '디자인중', 'UI작업중', 'UX개선중', '프로토타입제작중', '시안작업'],
+                YELLOW: ['50%', '60%', '70%', '느림', '실수', '오류', '부분반영', '추가튜터링', '더딤', '지체', '늦음', '미흡', '부족', 'UI미흡', 'UX부족', '일관성없음', '디자인품질낮음', '사용자이해부족', '레이아웃깨짐'],
+                ORANGE: ['30%', '40%', '지연', '미이행', '어려움', '흐지부지', '변화없음', '개선안됨', '무시', '안함', '소극', '수동', '디자인안함', 'UI작업거부', 'UX무시', '프로토타입미제작', '가이드무시', '컨셉불명확'],
+                RED: ['0%', '10%', '20%', '미제출', '안함', '두절', '없음', '포기', '답변안함', '연락안됨', '응답없음', '잠수', '디자인포기', '의지없음', '관심전무', '작업중단', '완전포기']
+            },
+            담임: {
+                GREEN: ['출석완벽', '성실', '적극적', '소통원활', '분위기메이커', '리더십', '과제완수', '시간준수', '열정적', '모범', '긍정적', '협조적', '참여도높음', '목표뚜렷', '자기주도', '성장세'],
+                LIGHT_GREEN: ['출석양호', '무난', '준수', '노력함', '소통가능', '과제제출', '참여함', '괜찮음', '따라옴', '개선중', '지각없음'],
+                YELLOW: ['지각', '조퇴', '결석', '소통지연', '소극적', '과제미흡', '집중력저하', '산만', '고민', '슬럼프', '동기부여필요', '컨디션난조'],
+                ORANGE: ['잦은지각', '잦은결석', '연락두절', '과제미제출', '무단조퇴', '참여저조', '부정적', '불만', '갈등', '경고', '면담필요'],
+                RED: ['장기결석', '연락안됨', '중도하차', '포기', '이탈', '잠수', '응답없음', '퇴소고려', '부적응', '거부']
+            }
+        };
+        // Traffic Light Criteria
+        const CRITERIA = {
+            GREEN: {
+                id: 'GREEN',
+                label: '초록',
+                subLabel: '문제 없음',
+                color: 'text-green-400',
+                bg: 'bg-green-500/20',
+                border: 'border-green-500/50',
+                icon: 'check-circle-2',
+                desc: '진행률 90-100%, 자발적 개선'
+            },
+            LIGHT_GREEN: {
+                id: 'LIGHT_GREEN',
+                label: '연두',
+                subLabel: '경미한 리스크',
+                color: 'text-lime-400',
+                bg: 'bg-lime-500/20',
+                border: 'border-lime-500/50',
+                icon: 'check-circle',
+                desc: '진행률 75-90%, 가이드 준수'
+            },
+            YELLOW: {
+                id: 'YELLOW',
+                label: '노랑',
+                subLabel: '주의 필요',
+                color: 'text-yellow-400',
+                bg: 'bg-yellow-500/20',
+                border: 'border-yellow-500/50',
+                icon: 'alert-triangle',
+                desc: '진행률 50-75%, 속도 느림'
+            },
+            ORANGE: {
+                id: 'ORANGE',
+                label: '주황',
+                subLabel: '적극 개입',
+                color: 'text-orange-400',
+                bg: 'bg-orange-500/20',
+                border: 'border-orange-500/50',
+                icon: 'alert-octagon',
+                desc: '진행률 30-50%, 반복 지연'
+            },
+            RED: {
+                id: 'RED',
+                label: '빨강',
+                subLabel: '심층 면담',
+                color: 'text-red-500',
+                bg: 'bg-red-500/20',
+                border: 'border-red-500/50',
+                icon: 'x-octagon',
+                desc: '진행률 0-30%, 미제출, 두절'
+            },
+            NEUTRAL: {
+                id: 'NEUTRAL',
+                label: '일반면담',
+                subLabel: '로그 기록',
+                color: 'text-gray-400',
+                bg: 'bg-gray-500/20',
+                border: 'border-gray-500/50',
+                icon: 'file-text',
+                desc: '일반 면담 로그 (신호등 분류 없음)'
+            }
+        };
+        // Firebase Logic
+        let db;
+        let students = [];
+        let studentList = [];
+        let unsubscribe = null;
+        let unsubscribeStudents = null;
+        function initFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                updateConnectionStatus(true);
+                subscribeToData();
+                subscribeToStudentList();
+            } catch (e) {
+                console.error("Firebase 초기화 오류:", e);
+                updateConnectionStatus(false);
+                alert("Firebase 연결에 실패했습니다. 콘솔을 확인해주세요.");
+            }
+        }
+        function updateConnectionStatus(isConnected) {
+            const el = document.getElementById('connectionStatus');
+            if (isConnected) {
+                el.className = "px-3 py-1 rounded-full text-xs bg-green-500/20 text-green-400 border border-green-500/30 flex items-center gap-1";
+                el.innerHTML = '<div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>연결됨';
+            } else {
+                el.className = "px-3 py-1 rounded-full text-xs bg-red-500/20 text-red-400 border border-red-500/30 flex items-center gap-1";
+                el.innerHTML = '<div class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>연결 안됨';
+            }
+        }
+        function subscribeToData() {
+            if (unsubscribe) unsubscribe();
+            const q = query(collection(db, "students"), orderBy("updatedAt", "desc"));
+            unsubscribe = onSnapshot(q, (snapshot) => {
+                students = [];
+                snapshot.forEach((doc) => {
+                    students.push({ id: doc.id, ...doc.data() });
+                });
+                updateDashboard();
+                renderTable();
+            }, (error) => {
+                console.error("데이터 불러오기 오류:", error);
+                alert("데이터를 불러오는데 실패했습니다. Firestore 규칙을 확인해주세요.");
+            });
+        }
+        // Analysis Logic with Category-Specific Keywords
+        function analyzeText(text, category) {
+            const t = text.toLowerCase();
+            const keywords = CATEGORY_KEYWORDS[category];
+            let reasoning = [];
+            // 1. Quantitative Analysis
+            let percentLevel = null;
+            const percentMatch = t.match(/(\d{1,3})%/);
+            if (percentMatch) {
+                const p = parseInt(percentMatch[1]);
+                reasoning.push(`진행률 ${p}% 감지됨.`);
+                if (p >= 90) percentLevel = CRITERIA.GREEN;
+                else if (p >= 75) percentLevel = CRITERIA.LIGHT_GREEN;
+                else if (p >= 50) percentLevel = CRITERIA.YELLOW;
+                else if (p >= 30) percentLevel = CRITERIA.ORANGE;
+                else percentLevel = CRITERIA.RED;
+            }
+            // 2. Behavioral Analysis with Category Keywords
+            let scores = { GREEN: 0, LIGHT_GREEN: 0, YELLOW: 0, ORANGE: 0, RED: 0 };
+            let matchedKeywords = [];
+            Object.keys(keywords).forEach(level => {
+                keywords[level].forEach(kw => {
+                    if (t.includes(kw)) {
+                        scores[level] += 1;
+                        matchedKeywords.push(kw);
+                    }
+                });
+            });
+            if (matchedKeywords.length > 0) {
+                reasoning.push(`[${category}] 키워드 발견: [${matchedKeywords.slice(0, 5).join(', ')}${matchedKeywords.length > 5 ? '...' : ''}]`);
+            }
+            let maxScore = 0;
+            let behavioralLevel = CRITERIA.YELLOW;
+            Object.keys(scores).forEach(key => {
+                if (scores[key] > maxScore) {
+                    maxScore = scores[key];
+                    behavioralLevel = CRITERIA[key];
+                }
+            });
+            // 3. Final Decision
+            let finalLevel = behavioralLevel;
+            if (percentLevel) {
+                if (percentLevel.id === 'RED' || percentLevel.id === 'ORANGE') {
+                    finalLevel = percentLevel;
+                    reasoning.push(`진행률이 낮아 ${finalLevel.label}로 결정되었습니다.`);
+                } else {
+                    const levels = ['RED', 'ORANGE', 'YELLOW', 'LIGHT_GREEN', 'GREEN'];
+                    const pIndex = levels.indexOf(percentLevel.id);
+                    const bIndex = levels.indexOf(behavioralLevel.id);
+                    const finalIndex = Math.min(pIndex, bIndex);
+                    finalLevel = CRITERIA[levels[finalIndex]];
+                    reasoning.push(`진행률(${percentLevel.label})과 행동지표(${behavioralLevel.label})를 종합하여 판단했습니다.`);
+                }
+            } else {
+                reasoning.push(`${category} 카테고리 키워드 위주로 분석했습니다.`);
+            }
+            return {
+                level: finalLevel,
+                reasoning: reasoning.join(' ')
+            };
+        }
+        window.handleAnalyze = async function (e) {
+            e.preventDefault();
+            const name = document.getElementById('studentName').value;
+            const category = document.getElementById('tutorCategory').value;
+            const interviewType = document.getElementById('interviewType').value;
+            const notes = document.getElementById('studentNotes').value;
+            if (!name || !category || !interviewType || !notes) return;
+            if (!db) {
+                alert("Firebase가 연결되지 않았습니다.");
+                return;
+            }
+            const btn = e.target.querySelector('button');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> 분석 중...';
+            btn.disabled = true;
+            setTimeout(async () => {
+                const timestamp = new Date().toLocaleString();
+                try {
+                    const existingStudent = students.find(s => s.name === name);
+                    // 일반면담인 경우
+                    if (interviewType === '일반면담') {
+                        if (existingStudent) {
+                            // 기존 학생: 신호등 상태 유지하고 히스토리만 추가
+                            const studentRef = doc(db, "students", existingStudent.id);
+                            await updateDoc(studentRef, {
+                                history: arrayUnion({
+                                    notes,
+                                    category,
+                                    interviewType,
+                                    result: existingStudent.result, // 기존 신호등 유지
+                                    reasoning: '일반 면담 로그 (신호등 상태 유지)',
+                                    date: timestamp
+                                }),
+                                updatedAt: Date.now()
+                            });
+                            renderResultCard({
+                                result: existingStudent.result,
+                                reasoning: '일반 면담 로그가 추가되었습니다. 신호등 상태는 유지됩니다.',
+                                category,
+                                interviewType
+                            });
+                        } else {
+                            // 신규 학생: 일반면담으로 첫 등록 시 중립 상태
+                            await addDoc(collection(db, "students"), {
+                                name,
+                                notes,
+                                category,
+                                interviewType,
+                                result: CRITERIA.NEUTRAL,
+                                reasoning: '일반 면담 로그 (첫 등록)',
+                                date: timestamp,
+                                updatedAt: Date.now(),
+                                history: []
+                            });
+                            renderResultCard({
+                                result: CRITERIA.NEUTRAL,
+                                reasoning: '일반 면담 로그로 첫 등록되었습니다.',
+                                category,
+                                interviewType
+                            });
+                        }
+                    } else {
+                        // 신호등관리인 경우: 정상 분석
+                        const analysis = analyzeText(notes, category);
+                        const newEntry = {
+                            notes,
+                            category,
+                            interviewType,
+                            result: analysis.level,
+                            reasoning: analysis.reasoning,
+                            date: timestamp,
+                            updatedAt: Date.now()
+                        };
+                        if (existingStudent) {
+                            const studentRef = doc(db, "students", existingStudent.id);
+                            await updateDoc(studentRef, {
+                                ...newEntry,
+                                history: arrayUnion({
+                                    notes: existingStudent.notes,
+                                    category: existingStudent.category,
+                                    interviewType: existingStudent.interviewType,
+                                    result: existingStudent.result,
+                                    reasoning: existingStudent.reasoning,
+                                    date: existingStudent.date
+                                })
+                            });
+                        } else {
+                            await addDoc(collection(db, "students"), {
+                                name,
+                                ...newEntry,
+                                history: []
+                            });
+                        }
+                        renderResultCard({ result: analysis.level, reasoning: analysis.reasoning, category, interviewType });
+                    }
+                    document.getElementById('analysisForm').reset();
+                } catch (err) {
+                    console.error("저장 오류:", err);
+                    alert("저장 중 오류가 발생했습니다: " + err.message);
+                } finally {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                    lucide.createIcons();
+                }
+            }, 600);
+        }
+        function renderResultCard(student) {
+            const container = document.getElementById('resultSection');
+            const { result, reasoning, category, interviewType } = student;
+            container.innerHTML = `
+                <div class="w-full h-full flex flex-col items-center justify-center animate-fade-in">
+                    <div class="relative mb-4">
+                        <div class="absolute inset-0 ${result.color.replace('text-', 'bg-')} blur-2xl opacity-20 animate-pulse-slow"></div>
+                        <i data-lucide="${result.icon}" class="w-20 h-20 ${result.color} relative z-10 drop-shadow-lg"></i>
+                    </div>
+                    
+                    <h2 class="text-2xl font-bold mb-1 ${result.color}">${result.label} <span class="text-lg font-normal opacity-80">(${result.subLabel})</span></h2>
+                    
+                    <div class="mt-2 mb-4 flex flex-wrap justify-center gap-2">
+                        <span class="px-3 py-1 rounded-full text-xs border border-purple-500/30 bg-purple-500/20 text-purple-300">${category}</span>
+                        <span class="px-3 py-1 rounded-full text-xs border border-blue-500/30 bg-blue-500/20 text-blue-300">${interviewType}</span>
+                    </div>
+                    
+                    <div class="w-full bg-gray-900/80 rounded-xl p-4 border border-gray-700 text-left mt-2">
+                        <div class="flex items-start gap-2 mb-2">
+                            <i data-lucide="info" class="w-4 h-4 text-blue-400 mt-0.5 flex-shrink-0"></i>
+                            <span class="text-sm text-blue-100 font-medium">분석 결과</span>
+                        </div>
+                        <p class="text-gray-300 text-sm leading-relaxed">${reasoning}</p>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+        function updateDashboard() {
+            document.getElementById('statTotal').innerText = students.length;
+            const counts = { GREEN: 0, LIGHT_GREEN: 0, YELLOW: 0, ORANGE: 0, RED: 0 };
+            students.forEach(s => {
+                if (s.result && s.result.id && s.result.id !== 'NEUTRAL') counts[s.result.id]++;
+            });
+            document.getElementById('statGreen').innerText = counts.GREEN;
+            document.getElementById('statLightGreen').innerText = counts.LIGHT_GREEN;
+            document.getElementById('statYellow').innerText = counts.YELLOW;
+            document.getElementById('statOrange').innerText = counts.ORANGE;
+            document.getElementById('statRed').innerText = counts.RED;
+        }
+        window.setFilter = function (status) {
+            document.getElementById('filterStatus').value = status;
+            document.querySelectorAll('.filter-card').forEach(card => card.classList.remove('active', 'border-2', 'border-white/50'));
+            const activeCard = document.getElementById(`card-${status}`);
+            if (activeCard) {
+                activeCard.classList.add('active', 'border-2', 'border-white/50');
+            }
+            const labels = {
+                'ALL': '전체 보기',
+                'GREEN': '초록 (문제없음)',
+                'LIGHT_GREEN': '연두 (경미리스크)',
+                'YELLOW': '노랑 (주의필요)',
+                'ORANGE': '주황 (적극개입)',
+                'RED': '빨강 (심층면담)'
+            };
+            document.getElementById('currentFilterLabel').innerText = labels[status];
+            renderTable();
+        }
+        function renderTable() {
+            const filter = document.getElementById('filterStatus').value;
+            const interviewFilter = document.getElementById('filterInterviewType').value;
+            const tbody = document.getElementById('studentTableBody');
+            let filtered = students;
+            // 1. Status Filter
+            if (filter !== 'ALL') {
+                filtered = filtered.filter(s => s.result.id === filter);
+            }
+            // 2. Interview Type Filter
+            if (interviewFilter !== 'ALL') {
+                filtered = filtered.filter(s => s.interviewType === interviewFilter);
+            }
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-10 text-center text-gray-600">데이터가 없습니다.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = filtered.map(s => {
+                const categoryColor = s.category === '창업' ? 'border-pink-500/30 bg-pink-500/20 text-pink-300' :
+                    s.category === '개발' ? 'border-cyan-500/30 bg-cyan-500/20 text-cyan-300' :
+                        'border-indigo-500/30 bg-indigo-500/20 text-indigo-300';
+                const typeColor = s.interviewType === '신호등관리' ? 'border-red-500/30 bg-red-500/20 text-red-300' :
+                    'border-blue-500/30 bg-blue-500/20 text-blue-300';
+                return `
+                <tr class="bg-gray-800/20 border-b border-gray-700 hover:bg-white/5 transition-colors group">
+                    <td class="px-6 py-4">
+                        <span class="flex items-center gap-2 ${s.result.color} font-medium">
+                            <i data-lucide="${s.result.icon}" class="w-4 h-4"></i>
+                            ${s.result.label}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 font-medium text-white">
+                        <button onclick="openHistoryModal('${s.id}')" class="hover:text-blue-300 transition-colors underline decoration-dotted">
+                            ${s.name}
+                        </button>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex flex-wrap gap-1">
+                            <span class="px-2 py-1 rounded text-xs border ${categoryColor}">${s.category}</span>
+                            <span class="px-2 py-1 rounded text-xs border ${typeColor}">${s.interviewType}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <p class="text-xs text-gray-400 mb-1 line-clamp-1">"${s.notes}"</p>
+                        <p class="text-sm text-blue-200/80 line-clamp-1">${s.reasoning}</p>
+                    </td>
+                    <td class="px-6 py-4 text-right text-xs text-gray-500">
+                        ${s.date}
+                        ${s.history && s.history.length > 0 ? `<span class="ml-2 px-1.5 py-0.5 bg-gray-700 rounded text-[10px] text-gray-300">+${s.history.length}</span>` : ''}
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <div class="flex gap-2 justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button onclick="openEditModal('${s.id}')" class="p-1 hover:bg-blue-500/20 rounded transition-colors" title="수정">
+                                <i data-lucide="edit-2" class="w-4 h-4 text-blue-400"></i>
+                            </button>
+                            <button onclick="deleteStudent('${s.id}', '${s.name}')" class="p-1 hover:bg-red-500/20 rounded transition-colors" title="삭제">
+                                <i data-lucide="trash-2" class="w-4 h-4 text-red-400"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `}).join('');
+            lucide.createIcons();
+        }
+        // Edit Modal
+        window.openEditModal = function (studentId) {
+            const student = students.find(s => s.id === studentId);
+            if (!student) return;
+            document.getElementById('editStudentId').value = student.id;
+            document.getElementById('editStudentName').value = student.name;
+            document.getElementById('editTutorCategory').value = student.category || '창업';
+            document.getElementById('editInterviewType').value = student.interviewType || '신호등관리';
+            document.getElementById('editStudentNotes').value = student.notes;
+            const modal = document.getElementById('editModal');
+            const content = document.getElementById('editModalContent');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+            lucide.createIcons();
+        }
+        window.closeEditModal = function () {
+            const modal = document.getElementById('editModal');
+            const content = document.getElementById('editModalContent');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 200);
+        }
+        // Student List Management
+        function subscribeToStudentList() {
+            if (unsubscribeStudents) unsubscribeStudents();
+            const q = query(collection(db, "student_list"), orderBy("name"));
+            unsubscribeStudents = onSnapshot(q, async (snapshot) => {
+                studentList = [];
+                snapshot.forEach((doc) => {
+                    studentList.push({ id: doc.id, ...doc.data() });
+                });
+                // Seed initial data if empty
+                if (studentList.length === 0) {
+                    const initialStudents = ["정희수", "라이프러리", "COZN", "너와나모두", "최준호", "김효동", "노현호", "신혜원", "황주명", "차동훈", "김의빈", "조의준", "구명훈"];
+                    for (const name of initialStudents) {
+                        await addDoc(collection(db, "student_list"), { name });
+                    }
+                    return; // Snapshot will fire again
+                }
+                renderStudentDropdown();
+                renderStudentManagementList();
+            });
+        }
+        function renderStudentDropdown() {
+            const select = document.getElementById('studentName');
+            const currentVal = select.value;
+            select.innerHTML = '<option value="">선택하세요</option>' +
+                studentList.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+            select.value = currentVal;
+        }
+        function renderStudentManagementList() {
+            const container = document.getElementById('studentListContainer');
+            container.innerHTML = studentList.map(s => `
+                <div class="flex justify-between items-center bg-gray-800 p-3 rounded-lg">
+                    <span class="text-gray-300">${s.name}</span>
+                    <button onclick="deleteStudentName('${s.id}', '${s.name}')" class="text-red-400 hover:text-red-300">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+        window.openStudentModal = function () {
+            const modal = document.getElementById('studentModal');
+            const content = document.getElementById('studentModalContent');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+        window.closeStudentModal = function () {
+            const modal = document.getElementById('studentModal');
+            const content = document.getElementById('studentModalContent');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 200);
+        }
+        window.addStudent = async function () {
+            const input = document.getElementById('newStudentName');
+            const name = input.value.trim();
+            if (!name) return;
+            try {
+                await addDoc(collection(db, "student_list"), { name });
+                input.value = '';
+            } catch (e) {
+                alert("학생 추가 실패: " + e.message);
+            }
+        }
+        window.deleteStudentName = async function (id, name) {
+            if (!confirm(`'${name}' 학생을 목록에서 삭제하시겠습니까?`)) return;
+            try {
+                await deleteDoc(doc(db, "student_list", id));
+            } catch (e) {
+                alert("삭제 실패: " + e.message);
+            }
+        }
+        window.handleEdit = async function (e) {
+            e.preventDefault();
+            const studentId = document.getElementById('editStudentId').value;
+            const category = document.getElementById('editTutorCategory').value;
+            const interviewType = document.getElementById('editInterviewType').value;
+            const notes = document.getElementById('editStudentNotes').value;
+            if (!db) {
+                alert("Firebase가 연결되지 않았습니다.");
+                return;
+            }
+            const btn = e.target.querySelector('button[type="submit"]');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> 저장 중...';
+            btn.disabled = true;
+            try {
+                const student = students.find(s => s.id === studentId);
+                let analysis;
+                // 일반면담인 경우 기존 신호등 유지
+                if (interviewType === '일반면담' && student) {
+                    analysis = {
+                        level: student.result,
+                        reasoning: '일반 면담 로그 (신호등 상태 유지)'
+                    };
+                } else if (interviewType === '일반면담') {
+                    analysis = {
+                        level: CRITERIA.NEUTRAL,
+                        reasoning: '일반 면담 로그'
+                    };
+                } else {
+                    analysis = analyzeText(notes, category);
+                }
+                const timestamp = new Date().toLocaleString();
+                const studentRef = doc(db, "students", studentId);
+                await updateDoc(studentRef, {
+                    notes,
+                    category,
+                    interviewType,
+                    result: analysis.level,
+                    reasoning: analysis.reasoning,
+                    date: timestamp,
+                    updatedAt: Date.now()
+                });
+                closeEditModal();
+                alert("수정되었습니다!");
+            } catch (err) {
+                console.error("수정 오류:", err);
+                alert("수정 중 오류가 발생했습니다: " + err.message);
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                lucide.createIcons();
+            }
+        }
+        // Delete Function
+        window.deleteStudent = async function (studentId, studentName) {
+            if (!confirm(`정말로 "${studentName}" 학생의 데이터를 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.`)) {
+                return;
+            }
+            if (!db) {
+                alert("Firebase가 연결되지 않았습니다.");
+                return;
+            }
+            try {
+                await deleteDoc(doc(db, "students", studentId));
+                alert("삭제되었습니다!");
+            } catch (err) {
+                console.error("삭제 오류:", err);
+                alert("삭제 중 오류가 발생했습니다: " + err.message);
+            }
+        }
+        // History Modal
+        window.openHistoryModal = function (studentId) {
+            const student = students.find(s => s.id === studentId);
+            if (!student) return;
+            document.getElementById('modalStudentName').innerText = student.name;
+            const timeline = document.getElementById('modalTimeline');
+            const allRecords = [
+                { ...student, isCurrent: true },
+                ...(student.history || [])
+            ];
+            timeline.innerHTML = allRecords.map((record, index) => {
+                const categoryColor = record.category === '창업' ? 'border-pink-500/30 bg-pink-500/20 text-pink-300' :
+                    record.category === '개발' ? 'border-cyan-500/30 bg-cyan-500/20 text-cyan-300' :
+                        'border-indigo-500/30 bg-indigo-500/20 text-indigo-300';
+                const typeColor = record.interviewType === '신호등관리' ? 'border-red-500/30 bg-red-500/20 text-red-300' :
+                    'border-blue-500/30 bg-blue-500/20 text-blue-300';
+                return `
+                <div class="relative pl-8 pb-8 last:pb-0">
+                    <div class="absolute left-[9px] top-1 w-3.5 h-3.5 rounded-full ${record.result.bg.replace('/20', '')} border-2 border-gray-900 z-10"></div>
+                    <div class="bg-gray-800/50 rounded-xl p-4 border border-gray-700 ${record.isCurrent ? 'ring-1 ring-blue-500/50' : ''}">
+                        <div class="flex justify-between items-start mb-2">
+                            <div class="flex items-center gap-2">
+                                <span class="${record.result.color} font-bold flex items-center gap-1">
+                                    ${record.result.label}
+                                </span>
+                                ${record.isCurrent ? '<span class="text-[10px] bg-blue-500 text-white px-1.5 py-0.5 rounded">Current</span>' : ''}
+                            </div>
+                            <span class="text-xs text-gray-500">${record.date}</span>
+                        </div>
+                        <div class="mb-2 flex gap-1">
+                            ${record.category ? `<span class="px-2 py-1 rounded text-xs border ${categoryColor}">${record.category}</span>` : ''}
+                            ${record.interviewType ? `<span class="px-2 py-1 rounded text-xs border ${typeColor}">${record.interviewType}</span>` : ''}
+                        </div>
+                        <div class="text-sm text-gray-300 mb-2">"${record.notes}"</div>
+                        <div class="text-xs text-blue-300/70 bg-blue-900/20 p-2 rounded">
+                            💡 ${record.reasoning}
+                        </div>
+                    </div>
+                </div>
+            `}).join('');
+            const modal = document.getElementById('historyModal');
+            const content = document.getElementById('modalContent');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+            lucide.createIcons();
+        }
+        window.closeModal = function () {
+            const modal = document.getElementById('historyModal');
+            const content = document.getElementById('modalContent');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 200);
+        }
+        document.getElementById('historyModal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('historyModal')) closeModal();
+        });
+        document.getElementById('editModal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('editModal')) closeEditModal();
+        });
+        // Initialize
+        initFirebase();
+        lucide.createIcons();
+    </script>
+</body>
+</html>
+```<ctrl46>}
